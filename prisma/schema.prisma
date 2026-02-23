@@ -79,7 +79,7 @@ model Siswa {
   aktif              Boolean                  @default(true)
   created_at         DateTime                 @default(now())
   updated_at         DateTime                 @updatedAt
-  fingerprint_status FingerprintStatus        @default(BELUM_DAFTAR)
+  fingerprint_status FingerprintStatus        @default(NONE)
   fingerprint_id     Int?                     @unique
   alasan_nonaktif    AlasanNonaktif?
   deleted_at         DateTime?
@@ -163,10 +163,10 @@ enum Peran {
 }
 
 enum FingerprintStatus {
-  BELUM_DAFTAR
-  PROSES
-  TERDAFTAR
-  DICABUT
+  NONE
+  PENDING
+  ENROLLED
+  REVOKED
   BLOCKED
 }
 
