@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model TahunAjaran {
+  id              String      @id @default(uuid())
+  nama            String      @unique
+  tanggal_mulai   DateTime
+  tanggal_selesai DateTime
+  aktif           Boolean     @default(false)
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  hari_libur      HariLibur[]
+  kelas           Kelas[]
+
+  @@map("tahun_ajaran")
+}
+
+model HariLibur {
+  id              String      @id @default(uuid())
+  id_tahun_ajaran String
+  tanggal         DateTime
+  keterangan      String
+  created_at      DateTime    @default(now())
+  tahun_ajaran    TahunAjaran @relation(fields: [id_tahun_ajaran], references: [id])
+
+  @@unique([id_tahun_ajaran, tanggal])
+  @@map("hari_libur")
+}
+
+model Pengguna {
+  id            String         @id @default(uuid())
+  nama          String
+  email         String         @unique
+  password      String
+  no_telepon    String?
+  aktif         Boolean        @default(true)
+  created_at    DateTime       @default(now())
+  updated_at    DateTime       @updatedAt
+  peran         Peran
+  kelas_diampu  Kelas[]        @relation("GuruKelas")
+  wali_kelas    Kelas[]        @relation("WaliKelas")
+  log_aktivitas LogAktivitas[]
+
+  @@map("pengguna")
+}
+
+model Kelas {
+  id              String      @id @default(uuid())
+  nama_kelas      String
+  tingkat         Int
+  id_guru         String?
+  id_wali_kelas   String?
+  aktif           Boolean     @default(true)
+  created_at      DateTime    @default(now())
+  updated_at      DateTime    @updatedAt
+  id_tahun_ajaran String
+  guru            Pengguna?   @relation("GuruKelas", fields: [id_guru], references: [id])
+  tahun_ajaran    TahunAjaran @relation(fields: [id_tahun_ajaran], references: [id])
+  wali_kelas      Pengguna?   @relation("WaliKelas", fields: [id_wali_kelas], references: [id])
+  siswa           Siswa[]
+
+  @@unique([nama_kelas, id_tahun_ajaran])
+  @@map("kelas")
+}
+
+model Siswa {
+  id                 String                   @id @default(uuid())
+  nama               String
+  id_kelas           String
+  no_telepon_ortu    String?
+  jenis_kelamin      String
+  alamat             String?
+  aktif              Boolean                  @default(true)
+  created_at         DateTime                 @default(now())
+  updated_at         DateTime                 @updatedAt
+  fingerprint_status FingerprintStatus        @default(BELUM_DAFTAR)
+  fingerprint_id     Int?                     @unique
+  alasan_nonaktif    AlasanNonaktif?
+  deleted_at         DateTime?
+  nis                String?                  @unique
+  fingerprint_queues FingerprintDeleteQueue[]
+  presensi           Presensi[]
+  kelas              Kelas                    @relation(fields: [id_kelas], references: [id])
+
+  @@map("siswa")
+}
+
+model Presensi {
+  id           String         @id @default(uuid())
+  id_siswa     String
+  id_perangkat String?
+  tanggal      DateTime
+  waktu        DateTime
+  keterangan   String?
+  is_virtual   Boolean        @default(false)
+  created_at   DateTime       @default(now())
+  id_kelas     String
+  status       StatusPresensi
+  perangkat    Perangkat?     @relation(fields: [id_perangkat], references: [id_perangkat])
+  siswa        Siswa          @relation(fields: [id_siswa], references: [id])
+
+  @@unique([id_siswa, tanggal], name: "id_siswa_tanggal")
+  @@map("presensi")
+}
+
+model Perangkat {
+  id_perangkat   String     @id
+  nama_perangkat String
+  lokasi         String?
+  status         Boolean    @default(true)
+  last_ping      DateTime?
+  created_at     DateTime   @default(now())
+  updated_at     DateTime   @updatedAt
+  presensi       Presensi[]
+
+  @@map("perangkat")
+}
+
+model Konfigurasi {
+  id         String   @id @default(uuid())
+  key        String   @unique
+  value      String
+  deskripsi  String?
+  updated_at DateTime @updatedAt
+
+  @@map("konfigurasi")
+}
+
+model FingerprintDeleteQueue {
+  id          String            @id @default(uuid())
+  template_id Int
+  status      DeleteQueueStatus @default(PENDING)
+  created_at  DateTime          @default(now())
+  id_siswa    String?
+  siswa       Siswa?            @relation(fields: [id_siswa], references: [id])
+
+  @@map("fingerprint_delete_queue")
+}
+
+model LogAktivitas {
+  id          String    @id @default(uuid())
+  id_pengguna String?
+  aksi        String
+  detail      String?
+  ip_address  String?
+  user_agent  String?
+  created_at  DateTime  @default(now())
+  pengguna    Pengguna? @relation(fields: [id_pengguna], references: [id])
+
+  @@map("log_aktivitas")
+}
+
+enum Peran {
+  ADMIN
+  GURU
+  WALI_KELAS
+}
+
+enum FingerprintStatus {
+  BELUM_DAFTAR
+  PROSES
+  TERDAFTAR
+  DICABUT
+  BLOCKED
+}
+
+enum DeleteQueueStatus {
+  PENDING
+  SENT
+  SUCCESS
+  FAILED
+}
+
+enum StatusPresensi {
+  HADIR
+  TERLAMBAT
+  IZIN
+  SAKIT
+  ALFA
+}
+
+enum AlasanNonaktif {
+  LULUS
+  PINDAH
+  KELUAR
+  LAINNYA
+}
